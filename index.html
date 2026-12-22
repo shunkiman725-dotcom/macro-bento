@@ -21,7 +21,7 @@ label{display:block;font-size:14px;font-weight:500;color:var(--sub)}label>*{colo
 <meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#b3261e">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="マクロ弁当">
-<script>window.STANDALONE=true;window.APP_VERSION='2026.12.23-9fbeb9';window.FB_FORM={"form": "1FAIpQLSc70hsb0L5K6xKkq88gBvyG5G2D4KI9NfDyqWz2T4xCQG5_vg", "entry": "entry.1145449178"};</script>
+<script>window.STANDALONE=true;window.APP_VERSION='2026.12.23-be063d';window.FB_FORM={"form": "1FAIpQLSc70hsb0L5K6xKkq88gBvyG5G2D4KI9NfDyqWz2T4xCQG5_vg", "entry": "entry.1145449178"};</script>
 <style>html main{padding-bottom:calc(110px + env(safe-area-inset-bottom,0px))}html .hero{padding-top:calc(12px + env(safe-area-inset-top,0px))}html .db{padding-bottom:calc(40px + env(safe-area-inset-bottom,0px))}html #toast{bottom:calc(86px + env(safe-area-inset-bottom,0px))}</style>
 </head><body>
 <style>
@@ -480,12 +480,16 @@ $('dlg').addEventListener('cancel',e=>{e.preventDefault();close()});
 function toast(t,u){const b=$('toast');b.innerHTML=`<span>${esc(t)}</span>${u?'<button data-a="undo">元に戻す</button>':'<span style="width:10px"></span>'}`;undoF=u;b.hidden=false;clearTimeout(tt);tt=setTimeout(()=>b.hidden=true,6000)}
 const meal=()=>{const h=new Date().getHours();return h<10&&h>3?0:h<15&&h>3?1:h<17&&h>3?3:h<23?2:3};
 const mealSeg=()=>`<div class="seg" role="group" aria-label="どの食事か">${MEALS.map((m,i)=>`<button data-a="meal" data-v="${i}" aria-pressed="${X.m==i}">${m}</button>`).join('')}</div>`;
-function openAdd(m){X={kind:'add',m:m??meal(),d:day,v:'find',q:'',txt:'',ans:{},bk:[],t0:Date.now()};drawAdd()}
+function openAdd(m){X={kind:'add',m:m??meal(),d:day,v:'find',q:'',txt:'',ans:{},bk:[],t0:Date.now()};drawAdd();if(!X.rec?.length&&!X.sl?.length)$('q')?.focus()} // よく食べる物が出ないときは、すぐ打てる状態で開く
 function drawAdd(){camOff();loadOff();if(X.rc)return drawRec();if(X.kind=='sug')return drawSug();if(X.kind=='rev')return drawRev();const v=X.v;open(`${X.d==now()?'今日':jd(X.d)}の食事を記録`,`<div class="st"><div class="seg" role="group" aria-label="入力方法">${[['find','検索'],['ai','AI・写真'],['bar','バーコード'],['man','直接入力']].filter(a=>!SA||AIU||a[0]!='ai').map(a=>`<button data-a="view" data-v="${a[0]}" aria-pressed="${v==a[0]}">${a[1]}</button>`).join('')}</div>${mealSeg()}<div id="av" class="st"></div></div>`);
  $('av').innerHTML=v=='find'?`<label>食品名<input id="q" type="search" placeholder="例：鶏むね、納豆、カレー" autocomplete="off" value="${esc(X.q)}"></label><button data-a="rcNew">食材を合わせてレシピを作る</button><div id="res"></div><div id="bkb" hidden></div>`:v=='ai'?aiView():v=='bar'?barView():manView();if(v=='find'){drawRes();drawBk()}}
 const norm=s=>String(s).normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt()-96)).replace(/[\s・（）()]/g,'');
 let OFF=[],offP;const loadOff=()=>offP||=fetch('foods.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(a=>{OFF=a.map(r=>({id:'o'+r[0],n:r[1],kcal:r[2],p:r[3],f:r[4],c:r[5],x:r.slice(6),sn:'',sg:100,of:1}));if($('res')&&X.q)drawRes();else if($('rres')&&X.rc?.q)rcRes()}).catch(()=>{offP=null});
-const hit=(x,q)=>{const w=q.trim().split(/\s+/).map(norm),h=x.h??=norm(x.n+' '+(x.k||''));if(!w.every(a=>h.includes(a)))return 99;return(x.of?3:x.my?0:.5)+(norm(x.n).startsWith(w[0])?0:1)+Math.min(.4,x.n.length/200)};
+/* 言い換え：漢字・ひらがな・カタカナ・成分表の書き方の違いでも見つかるように */
+const SYN=[['鶏','とり','にわとり','チキン'],['豚','ぶた','ポーク'],['牛','うし','ぎゅう','ビーフ'],['卵','玉子','たまご','鶏卵'],['唐揚げ','から揚げ','からあげ'],['揚げ','あげ'],['焼き','焼','やき'],['豚汁','とん汁','ぶたじる'],['生姜','しょうが'],['胸','むね'],['腿','もも'],['カップ麺','カップラーメン','即席カップめん'],['麺','めん'],['緑茶','お茶','煎茶','せん茶'],['ご飯','ごはん'],['味噌','みそ'],['大根','だいこん'],['人参','にんじん'],['玉ねぎ','玉葱','たまねぎ'],['葱','ねぎ'],['餃子','ぎょうざ'],['寿司','すし'],['海老','えび'],['烏賊','いか'],['芋','いも'],['南瓜','かぼちゃ'],['豆腐','とうふ'],['鮭','さけ','しゃけ','サーモン'],['鯖','さば'],['鮪','まぐろ'],['鰤','ぶり'],['鰹','かつお'],['鱈','たら'],['蕎麦','そば']].map(g=>g.map(norm));
+const alt=w=>{const o=new Set([w]);for(const g of SYN)for(const v of[...o])for(const a of g)if(v.includes(a))for(const b of g)if(b!=a&&o.size<40)o.add(v.split(a).join(b));return[...o]};
+let VQ={};const vq=q=>VQ.q===q?VQ.v:(VQ={q,v:q.trim().split(/\s+/).map(w=>alt(norm(w)))}).v;
+const hit=(x,q)=>{const w=vq(q),h=x.h??=norm(x.n+' '+(x.k||''));if(!w.every(a=>a.some(b=>h.includes(b))))return 99;const n=norm(x.n);return(x.of?3:x.my?0:.5)+(w[0].some(b=>n.startsWith(b))?0:1)+Math.min(.4,x.n.length/200)};
 const find=(q,n)=>allFoods().map(x=>({x,s:hit(x,q)})).filter(a=>a.s<99).sort((a,b)=>a.s-b.s).slice(0,n).map(a=>a.x);
 const allFoods=()=>[...Object.entries(S.foods).map(([id,f])=>({id,my:1,...f})),...FOODS,...OFF],byId=i=>allFoods().find(f=>f.id==i);
 function recent(lim_=12){const o={};for(let d=now();d>now()-30;d--)for(const e of ents(d))if(!o[e.n]&&e.g)o[e.n]={...e,times:1};else if(o[e.n])o[e.n].times++;return Object.values(o).sort((a,b)=>b.times-a.times).slice(0,lim_)}
