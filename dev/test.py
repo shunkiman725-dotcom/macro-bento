@@ -2,6 +2,7 @@
 import pathlib,re,os,shutil,subprocess,time,json,http.server,threading,functools
 from playwright.sync_api import sync_playwright
 from PIL import Image
+CHROME=os.environ.get('CHROME','/usr/bin/google-chrome')
 ROOT=str(pathlib.Path(__file__).parent.parent)
 if not os.path.exists('/tmp/bar.mjpeg'):
     import barcode;from barcode.writer import ImageWriter
@@ -15,7 +16,7 @@ srv=http.server.ThreadingHTTPServer(('localhost',8200),functools.partial(H,direc
 U='http://localhost:8200/bento/';ok=[]
 def ck(n,c,i=''):ok.append(bool(c));print('OK ' if c else 'NG ',n,i)
 with sync_playwright() as pw:
-    ctx=pw.chromium.launch_persistent_context('/tmp/prof'+str(time.time()),executable_path='/usr/bin/google-chrome',headless=True,viewport={'width':375,'height':800},permissions=['camera','clipboard-read','clipboard-write'],accept_downloads=True,args=['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--use-file-for-fake-video-capture=/tmp/bar.mjpeg'])
+    ctx=pw.chromium.launch_persistent_context('/tmp/prof'+str(time.time()),executable_path=CHROME,headless=True,viewport={'width':375,'height':800},permissions=['camera','clipboard-read','clipboard-write'],accept_downloads=True,args=['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--use-file-for-fake-video-capture=/tmp/bar.mjpeg'])
     er=[];ext=[]
     def new():
         p=ctx.new_page();p.set_default_timeout(6000);p.on('pageerror',lambda e:er.append(str(e)[:300]));p.on('console',lambda m:m.type=='error' and er.append(m.text[:300]));p.on('request',lambda r:(not r.url.startswith(('http://localhost:8200','blob:','data:'))) and ext.append(r.url));return p
@@ -53,7 +54,7 @@ with sync_playwright() as pw:
         p.set_viewport_size({'width':w,'height':800});p.evaluate("document.querySelector('#dlg').open&&document.querySelector('[data-a=close]').click()")
         for t in('today','goal'):p.click(f'nav [data-v={t}]');ck(f'横はみ出しなし{w}{t}',p.evaluate('document.documentElement.scrollWidth')==w)
     ctx.close()
-    b=pw.chromium.launch(executable_path='/usr/bin/google-chrome')
+    b=pw.chromium.launch(executable_path=CHROME)
     for n_,ua in(('iphone','Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 Version/26.0 Mobile/15E148 Safari/604.1'),('line','Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari Line/15.0')):
         q=b.new_context(user_agent=ua,viewport={'width':375,'height':800}).new_page();q.goto(U);q.wait_for_selector('#ob');q.wait_for_timeout(300);q.screenshot(path=f'/tmp/a_{n_}.png');print('  ',n_,q.inner_text('#ob .note').replace('\n',' ')[:150])
     b.close()
@@ -61,7 +62,7 @@ with sync_playwright() as pw:
 # 声の送信
 from urllib.parse import parse_qs
 with sync_playwright() as pw:
-    b=pw.chromium.launch(executable_path='/usr/bin/google-chrome');c=b.new_context(viewport={'width':375,'height':800});p=c.new_page();p.set_default_timeout(6000);got=[];er=[];down=[False]
+    b=pw.chromium.launch(executable_path=CHROME);c=b.new_context(viewport={'width':375,'height':800});p=c.new_page();p.set_default_timeout(6000);got=[];er=[];down=[False]
     def h(r):
         if down[0]:return r.abort()
         got.append((r.request.url,parse_qs(r.request.post_data or '')));r.fulfill(status=200,body='ok')
@@ -74,7 +75,7 @@ with sync_playwright() as pw:
     down[0]=True;p.fill('#fb_t','圏外の声');p.click('[data-a=fbSend]');p.wait_for_timeout(400);ck('送れないときは取っておく','送信待ち' in p.inner_text('#dbd'));down[0]=False;p.reload();p.wait_for_selector('.cP b');p.wait_for_timeout(500);ck('次に開くと自動で送る',len(got)==2 and '圏外の声' in str(got[1]));p.reload();p.wait_for_timeout(600);ck('二重に送らない',len(got)==2);ck('エラーなし(声)',not er,er[:2]);b.close()
 # 写真AI
 with sync_playwright() as pw:
-    b=pw.chromium.launch(executable_path='/usr/bin/google-chrome');c=b.new_context(viewport={'width':375,'height':800});p=c.new_page();p.set_default_timeout(6000);req=[];er=[];st={'left':3,'err':None}
+    b=pw.chromium.launch(executable_path=CHROME);c=b.new_context(viewport={'width':375,'height':800});p=c.new_page();p.set_default_timeout(6000);req=[];er=[];st={'left':3,'err':None}
     def h(r):
         q=json.loads(r.request.post_data);req.append(q);H={'Access-Control-Allow-Origin':'*'};f=lambda s,o:r.fulfill(status=s,headers=H,json=o)
         if q['code']!='good-code-1':return f(401,{'error':'code'})
@@ -91,4 +92,27 @@ with sync_playwright() as pw:
     p.click('[data-a=ans] >> nth=1');p.click('[data-a=reask]');p.wait_for_timeout(300);ck('答えを反映',req[-1]['ans']=={'ご飯の量は？':'大盛り'} and req[-1]['prev'][0]['kcal']==460);p.click('[data-a=addAI]');p.wait_for_timeout(300);ck('記録できる・無害化','唐揚げ<b>' in p.inner_text('main .ent[data-a=edit]'))
     st['err']='daily';p.click('#addb');p.fill('#q','謎の定食');p.click('[data-a=aiText]');p.wait_for_timeout(300);ck('上限の案内','使い切りました' in p.inner_text('#av'));p.click('[data-a=close]')
     p.reload();p.wait_for_selector('.cP b');p.click('nav [data-v=goal]');ck('送り先を説明','Anthropic' in p.inner_text('main'));p.click('[data-a=cdOff]');p.click('#addb');p.click('[data-a=view][data-v=ai]');ck('コードを消せる',p.locator('#cd').count()==1);ck('エラーなし(写真AI)',not er,er[:2]);b.close()
+# 量の選択・栄養の判定・案内（時刻を固定して試す）
+with sync_playwright() as pw:
+    b=pw.chromium.launch(executable_path=CHROME)
+    def at(when,seed=0,js=''):
+        c=b.new_context(viewport={'width':375,'height':800},timezone_id='Asia/Tokyo');p=c.new_page();p.set_default_timeout(6000);p.er=[];p.on('pageerror',lambda e:p.er.append(str(e)));p.clock.install(time=when);p.add_init_script(js or '0');p.goto('http://localhost:8200/bento/');p.wait_for_selector('#ob')
+        for k,v in dict(by='2003',h='172',w='74').items():p.fill('#p_'+k,v)
+        p.click('[data-a=saveProf]');p.wait_for_selector('.cP b')
+        if seed:
+            p.evaluate("""n=>new Promise(ok=>{const r=indexedDB.open('macro-bento');r.onsuccess=()=>{const t=r.result.transaction('kv','readwrite'),s=t.objectStore('kv');for(let i=1;i<=n;i++){const d=new Date(Date.now()+9*36e5-i*864e5).toISOString().slice(0,10);s.put({d,e:{a:{n:'ごはん（白米）',g:300,kcal:468,p:7.5,f:.9,c:111,m:1,at:1}}},'days/'+d)}t.oncomplete=ok}})""",seed);p.reload();p.wait_for_selector('.cP b')
+        return p
+    def add(p,q):p.click('#addb');p.fill('#q',q);p.click('[data-a=food] >> nth=0')
+    p=at('2026-12-23T12:00:00+09:00');add(p,'しょうゆラーメン');k=lambda:int(re.search(r'([\d,]+) kcal',p.inner_text('#pv')).group(1).replace(',',''));a=k();p.screenshot(path='/tmp/a_dv.png');p.click('[data-v="p,残す"]');r_=k();p.click('[data-v="z,大盛り"]');big=k();ck('汁と大盛りで変わる',r_<a<big+200 and big>r_+100,(a,r_,big));ck('塩分も減る',float(re.search(r'塩分 ([\d.]+)',p.inner_text('#pv')).group(1))<4)
+    p.click('[data-a=addFood]');p.wait_for_timeout(200);ck('選んだ量の名前で残る','しょうゆラーメン（大盛り・汁残す）' in p.inner_text('main .ent[data-a=edit]'));p.click('main .ent[data-a=edit]');ck('あとからも選び直せる',p.get_attribute('[data-v="z,大盛り"]','aria-pressed')=='true');p.click('[data-v="p,全部"]');p.click('[data-a=saveEdit]');p.wait_for_timeout(200);x=p.inner_text('main .ent[data-a=edit]');ck('直した量で保存','汁残す' not in x and str(big) not in x,x.replace('\n',' '))
+    add(p,'牛丼');ck('丼に汁の欄は出ない',p.locator('[data-v="z,大盛り"]').count()==1 and p.locator('[data-v="p,残す"]').count()==0);p.click('[data-a=close]');add(p,'バナナ');ck('ふつうの食品には出ない',p.locator('#dv').count()==0);p.click('[data-a=close]')
+    ck('初回の体重だけなら言わない','体重もつけて' not in p.inner_text('.bub'))
+    p.click('nav [data-v=nut]');n=lambda:p.inner_text('main');ck('栄養は7日平均から',p.get_attribute('[data-a=nr][data-v="7"]','aria-pressed')=='true' and '不足ぎみ' not in n() and '明日から' in n());p.click('main .st>button[data-a=nr]');ck('昼は途中経過だけ','途中経過' in n() and '不足ぎみ' not in n() and '補いやすい' not in n());p.screenshot(path='/tmp/a_nut.png');ck('エラーなし(昼)',not p.er,p.er[:2])
+    p=at('2026-12-23T21:30:00+09:00');add(p,'バナナ');p.click('[data-a=addFood]');p.wait_for_timeout(200);p.click('nav [data-v=nut]');p.click('[data-a=nr][data-v="1"]');ck('夜は判定する','不足ぎみ' in n())
+    p=at('2026-12-23T12:00:00+09:00',2);p.click('nav [data-v=nut]');ck('2日分では判定しない','3日分たまると' in n() and '不足ぎみ' not in n())
+    p=at('2026-12-23T12:00:00+09:00',8);ck('7日分でバックアップの案内','書き出す' in p.inner_text('main') and '8日分' in p.inner_text('main'));p.click('[data-a=hush][data-v=nobak]');p.reload();p.wait_for_selector('.cP b');ck('あとでで消える',p.locator('[data-v=nobak]').count()==0)
+    ck('追加の案内は最初は出る',p.locator('main ol').count()==1);p.click('[data-a=hush][data-v=noinst]');p.reload();p.wait_for_selector('.cP b');ck('閉じたら出ない',p.locator('main ol').count()==0);p.click('nav [data-v=goal]');ck('目標には残る',p.locator('main ol').count()>=1);ck('保存の状態を表示','容量' in p.inner_text('main'))
+    p.click('nav [data-v=nut]');p.click('[data-a=nr][data-v="7"]');t_=p.locator('main section >> nth=1').inner_text();ck('補いやすい食品に主食を出さない',not re.search('じゃがいも|スパゲッティ|めん',t_),t_.replace('\n',' ')[:90]);ck('エラーなし(案内)',not p.er,p.er[:2])
+    p=at('2026-12-23T12:00:00+09:00',0,"window.__pk=0;navigator.storage.persisted=async()=>false;navigator.storage.persist=async()=>{window.__pk++;return true}");p.wait_for_timeout(200);ck('消されにくい設定を頼む',p.evaluate('__pk')>=1);p.click('nav [data-v=goal]');p.wait_for_timeout(200);ck('効いていると表示','消されにくい' in p.inner_text('main'));p.set_viewport_size({'width':320,'height':700});add(p,'しょうゆラーメン');ck('320pxでもはみ出さない',p.evaluate("document.querySelector('#dlg').scrollWidth<=document.querySelector('#dlg').clientWidth"))
+    b.close()
 print(sum(ok),'/',len(ok))

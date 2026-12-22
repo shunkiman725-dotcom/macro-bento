@@ -1,0 +1,5 @@
+# dev/test.py に必要なもの: pip install -r dev/requirements.txt
+# ほかに ffmpeg と Google Chrome が必要。Chrome の場所は環境変数 CHROME で変えられる（既定 /usr/bin/google-chrome）
+playwright>=1.49
+pillow>=10
+python-barcode>=0.15

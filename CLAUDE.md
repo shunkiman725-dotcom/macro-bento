@@ -11,7 +11,9 @@
 
 ## 作り方
 - 直すのは `dev/src.html`。`python3 dev/build.py` で `index.html` と `sw.js` を作る（直接は編集しない）。
+- テストの準備は `pip install -r dev/requirements.txt`（ほかに ffmpeg と Chrome）。
 - `python3 dev/test.py` がすべて合格してから見せる。
+- 大盛り・汁の量は `src.html` の `DV`。値を変えるときは `FOODS` の同じ料理の行と合わせる。
 - 声をもとに直したら、`src.html` の `CHG` に日付と内容を1行足す。
 - 声の受付先は `dev/config.json`。
 
