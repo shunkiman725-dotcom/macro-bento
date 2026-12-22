@@ -6,8 +6,8 @@ ROOT=str(pathlib.Path(__file__).parent.parent)
 if not os.path.exists('/tmp/bar.mjpeg'):
     import barcode;from barcode.writer import ImageWriter
     barcode.get('ean13','490123456789',writer=ImageWriter()).save('/tmp/bar');subprocess.run('ffmpeg -v error -y -loop 1 -i /tmp/bar.png -vf scale=700:-1,pad=1280:720:(ow-iw)/2:(oh-ih)/2:white,format=yuvj420p -t 1 -r 10 /tmp/bar.mjpeg'.split(),check=True)
-shutil.rmtree('/tmp/site',ignore_errors=True);ig=shutil.ignore_patterns('.git');shutil.copytree(ROOT,'/tmp/site/bento',ignore=ig);shutil.copytree(ROOT,'/tmp/site/fb',ignore=ig)
-for d,c in(('bento',{'form':'','entry':''}),('fb',{'form':'TESTFORM_1234567890abcd','entry':'entry.111'})):
+shutil.rmtree('/tmp/site',ignore_errors=True);ig=shutil.ignore_patterns('.git');shutil.copytree(ROOT,'/tmp/site/bento',ignore=ig);shutil.copytree(ROOT,'/tmp/site/fb',ignore=ig);shutil.copytree(ROOT,'/tmp/site/ai',ignore=ig)
+for d,c in(('bento',{'form':'','entry':''}),('fb',{'form':'TESTFORM_1234567890abcd','entry':'entry.111'}),('ai',{'form':'','entry':'','ai':'http://localhost:8299'})):
     open(f'/tmp/site/{d}/dev/config.json','w').write(json.dumps(c));subprocess.run(['python3',f'/tmp/site/{d}/dev/build.py'],check=True,stdout=subprocess.DEVNULL)
 class H(http.server.SimpleHTTPRequestHandler):
     def log_message(s,*a):pass
@@ -72,4 +72,23 @@ with sync_playwright() as pw:
     p.click('main [data-a=fb]');p.screenshot(path='/tmp/a_send.png');ck('AIが読むことを説明','AI' in p.inner_text('#dbd') and p.locator('[data-a=fbCopy]').count()==0)
     p.click('[data-a=fk] >> nth=0');p.fill('#fb_t','朝食に&=30秒\nかかる');p.click('[data-a=fbSend]');p.wait_for_timeout(400);t=got[0][1]['entry.111'][0] if got else '';ck('そのまま受付に届く',len(got)==1 and '朝食に&=30秒\nかかる' in t and '[記録に時間がかかる]' in t and got[0][0].endswith('/TESTFORM_1234567890abcd/formResponse'),t);ck('体重などは含まない','74' not in t.split('ID:')[0] and '172' not in t)
     down[0]=True;p.fill('#fb_t','圏外の声');p.click('[data-a=fbSend]');p.wait_for_timeout(400);ck('送れないときは取っておく','送信待ち' in p.inner_text('#dbd'));down[0]=False;p.reload();p.wait_for_selector('.cP b');p.wait_for_timeout(500);ck('次に開くと自動で送る',len(got)==2 and '圏外の声' in str(got[1]));p.reload();p.wait_for_timeout(600);ck('二重に送らない',len(got)==2);ck('エラーなし(声)',not er,er[:2]);b.close()
+# 写真AI
+with sync_playwright() as pw:
+    b=pw.chromium.launch(executable_path='/usr/bin/google-chrome');c=b.new_context(viewport={'width':375,'height':800});p=c.new_page();p.set_default_timeout(6000);req=[];er=[];st={'left':3,'err':None}
+    def h(r):
+        q=json.loads(r.request.post_data);req.append(q);H={'Access-Control-Allow-Origin':'*'};f=lambda s,o:r.fulfill(status=s,headers=H,json=o)
+        if q['code']!='good-code-1':return f(401,{'error':'code'})
+        if q.get('check'):return f(200,{'left':st['left']})
+        if st['err']:return f(429,{'error':st['err'],'left':0})
+        if not q.get('prev'):st['left']-=1
+        f(200,{'items':[{'name':'唐揚げ<b>','g':150,'kcal':460,'p':36,'f':27,'c':20,'salt_g':3,'iron_mg':1}],'questions':[] if q.get('prev') else [{'q':'ご飯の量は？','options':['普通','大盛り']}],'note':'油を含む','left':st['left']})
+    c.route('http://localhost:8299/**',h);p.on('pageerror',lambda e:er.append(str(e)));p.on('console',lambda m:'Content Security' in m.text and er.append(m.text))
+    p.goto('http://localhost:8200/ai/');p.wait_for_selector('#ob')
+    for k,v in dict(by='2003',h='172',w='74').items():p.fill('#p_'+k,v)
+    p.click('[data-a=saveProf]');p.wait_for_selector('.cP b');p.click('#addb');p.click('[data-a=view][data-v=ai]');p.screenshot(path='/tmp/a_code.png');ck('コードがないと使えない',p.locator('#ph').count()==0 and 'Anthropic' in p.inner_text('#av'))
+    p.fill('#cd','wrong');p.click('[data-a=cdGo]');p.wait_for_timeout(200);ck('違うコードを断る','違うか' in p.inner_text('#av'));p.fill('#cd','good-code-1');p.click('[data-a=cdGo]');p.wait_for_selector('#ph',state='attached');ck('正しいコードで開く','あと3回' in p.inner_text('#av'))
+    Image.effect_noise((3000,2000),90).convert('RGB').save('/tmp/big.jpg');p.set_input_files('#ph','/tmp/big.jpg');p.wait_for_selector('.pick img');p.fill('#at','大盛り');n=len(req);p.click('[data-a=askAI]');p.wait_for_selector('[data-a=addAI]');q=req[-1];ck('写真を縮めて送る',q['img'].startswith('/9j/') and len(q['img'])<1500000 and q['text']=='大盛り' and len(req)==n+1,len(q['img']));ck('結果と残り回数','460' in p.inner_text('#av') and 'あと2回' in p.inner_text('#av'));p.screenshot(path='/tmp/a_ai.png')
+    p.click('[data-a=ans] >> nth=1');p.click('[data-a=reask]');p.wait_for_timeout(300);ck('答えを反映',req[-1]['ans']=={'ご飯の量は？':'大盛り'} and req[-1]['prev'][0]['kcal']==460);p.click('[data-a=addAI]');p.wait_for_timeout(300);ck('記録できる・無害化','唐揚げ<b>' in p.inner_text('main .ent[data-a=edit]'))
+    st['err']='daily';p.click('#addb');p.fill('#q','謎の定食');p.click('[data-a=aiText]');p.wait_for_timeout(300);ck('上限の案内','使い切りました' in p.inner_text('#av'));p.click('[data-a=close]')
+    p.reload();p.wait_for_selector('.cP b');p.click('nav [data-v=goal]');ck('送り先を説明','Anthropic' in p.inner_text('main'));p.click('[data-a=cdOff]');p.click('#addb');p.click('[data-a=view][data-v=ai]');ck('コードを消せる',p.locator('#cd').count()==1);ck('エラーなし(写真AI)',not er,er[:2]);b.close()
 print(sum(ok),'/',len(ok))

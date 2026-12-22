@@ -14,3 +14,10 @@
 - `python3 dev/test.py` がすべて合格してから見せる。
 - 声をもとに直したら、`src.html` の `CHG` に日付と内容を1行足す。
 - 声の受付先は `dev/config.json`。
+
+## 写真AI（server/）
+- Cloudflare Workers の中継サーバー。招待コードを確かめ、1人1日3回、全体30回で止める。写真と説明は保存・記録しない。
+- APIキーと招待コードは Cloudflare のシークレットだけに置く。リポジトリ、チャット、ログに書かない。持ち主にチャットで送らせない。
+- 接続先は `dev/config.json` の `ai`。空なら写真AIは画面に出ない。
+- 自由な文章を中継する入口にしない（出力の形は食事の見積もりに固定）。
+- テスト: `miniflare@4.20251217.0` を入れて `node server/test/worker.mjs`。

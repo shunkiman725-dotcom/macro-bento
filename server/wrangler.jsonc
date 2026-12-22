@@ -1,0 +1,13 @@
+{
+  "name": "macro-bento-ai",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "observability": { "enabled": true },
+  "d1_databases": [{ "binding": "DB", "database_name": "macro-bento-ai" }],
+  "vars": {
+    "ORIGIN": "https://shunkiman725-dotcom.github.io",
+    "MODEL": "claude-haiku-5-5",
+    "DAILY": "3",
+    "TOTAL": "30"
+  }
+}

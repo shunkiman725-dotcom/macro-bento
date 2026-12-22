@@ -1,0 +1,14 @@
+{
+  "name": "macro-bento-ai",
+  "private": true,
+  "type": "module",
+  "scripts": { "deploy": "wrangler deploy" },
+  "devDependencies": { "wrangler": "^4.0.0" },
+  "cloudflare": {
+    "bindings": {
+      "ANTHROPIC_API_KEY": { "description": "Claude Consoleで作ったAPIキー（sk-ant- で始まる文字）" },
+      "INVITE_CODES": { "description": "招待コードを人数分、カンマ区切りで。1つ8文字以上、推測されにくい文字にする" },
+      "DB": { "description": "1日の回数を数えるだけのデータベース。写真や食事は保存しない" }
+    }
+  }
+}
