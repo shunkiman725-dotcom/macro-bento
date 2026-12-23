@@ -9,6 +9,13 @@
 - 保存データの形（IndexedDB `macro-bento` のキーと項目名）は、前の版の記録が読めるように保つ。
 - 声の本文や個人情報を、このリポジトリ（公開）に書かない。
 
+## 2つの版（いつも両方に入れる）
+- 独立版：このリポジトリの `index.html`（`dev/build.py` で作る）。友達も使う。
+- 持ち主専用版：Claudeのアーティファクト「マクロ弁当」。`dev/src.html` をそのまま `index.html` として、`foods.json` と一緒に入れる。
+- **変更は必ず両方に入れる。** 元は `dev/src.html` の1つだけ。片方だけに直接書かない。違いが必要なら `SA`（独立版なら true）で分ける。
+- 見せる前に `dev/test.py`（独立版）と `dev/test_private.py`（専用版）の両方を合格させる。持ち主の許可も両方をまとめて1回でもらい、`main` への反映と専用版の更新を続けて行う。
+- 専用版の更新は、今の版を `list_files` で確かめて `base_version` に指定する。共有設定は変えない。
+
 ## 作り方
 - 直すのは `dev/src.html`。`python3 dev/build.py` で `index.html` と `sw.js` を作る（直接は編集しない）。
 - テストの準備は `pip install -r dev/requirements.txt`（ほかに ffmpeg と Chrome）。
